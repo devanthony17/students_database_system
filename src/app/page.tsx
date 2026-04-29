@@ -1,66 +1,79 @@
-import Image from "next/image";
-import styles from "./page.module.css";
+import { prisma } from '@/lib/prisma'
+import DashboardCharts from '@/components/DashboardCharts'
 
-export default function Home() {
+export const dynamic = 'force-dynamic'
+
+export default async function Dashboard() {
+  const [
+    studentCount, 
+    lecturerCount, 
+    courseCount, 
+    enrollmentCount,
+    studentByLevel,
+    enrollmentByGrade,
+    coursesWithCounts
+  ] = await Promise.all([
+    prisma.student.count(),
+    prisma.lecturer.count(),
+    prisma.course.count(),
+    prisma.enrollment.count(),
+    prisma.student.groupBy({
+      by: ['level'],
+      _count: { studentID: true }
+    }),
+    prisma.enrollment.groupBy({
+      by: ['grade'],
+      _count: { enrollmentID: true }
+    }),
+    prisma.course.findMany({
+      select: {
+        courseCode: true,
+        _count: { select: { enrollments: true } }
+      }
+    })
+  ])
+
+  // Map data for charts
+  const studentStats = studentByLevel.map(s => ({ level: s.level, count: s._count.studentID }))
+  const gradeStats = enrollmentByGrade.map(g => ({ grade: g.grade ?? 'No Grade', count: g._count.enrollmentID }))
+  const courseStats = coursesWithCounts.map(c => ({ code: c.courseCode, enrollments: c._count.enrollments }))
+
   return (
-    <div className={styles.page}>
-      <main className={styles.main}>
-        <Image
-          className={styles.logo}
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className={styles.intro}>
-          <h1>To get started, edit the page.tsx file.</h1>
-          <p>
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
+    <div className="container animate-fade-in">
+      <h1 className="title">Dashboard</h1>
+      <p className="subtitle">Welcome to the UBIDS Course Management System</p>
+
+      <div className="grid-3" style={{ marginBottom: '32px' }}>
+        <div className="glass-panel" style={{ textAlign: 'center' }}>
+          <h3 style={{ color: 'var(--text-secondary)' }}>Total Students</h3>
+          <p style={{ fontSize: '3rem', fontWeight: 'bold', color: 'var(--accent-color)' }}>{studentCount}</p>
         </div>
-        <div className={styles.ctas}>
-          <a
-            className={styles.primary}
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className={styles.logo}
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={16}
-            />
-            Deploy Now
-          </a>
-          <a
-            className={styles.secondary}
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
+        
+        <div className="glass-panel" style={{ textAlign: 'center' }}>
+          <h3 style={{ color: 'var(--text-secondary)' }}>Total Lecturers</h3>
+          <p style={{ fontSize: '3rem', fontWeight: 'bold', color: '#818cf8' }}>{lecturerCount}</p>
         </div>
-      </main>
+        
+        <div className="glass-panel" style={{ textAlign: 'center' }}>
+          <h3 style={{ color: 'var(--text-secondary)' }}>Active Courses</h3>
+          <p style={{ fontSize: '3rem', fontWeight: 'bold', color: '#a78bfa' }}>{courseCount}</p>
+        </div>
+      </div>
+
+      {/* Analytics Charts */}
+      <DashboardCharts 
+        studentStats={studentStats} 
+        gradeStats={gradeStats} 
+        courseStats={courseStats} 
+      />
+      
+      <div className="glass-panel" style={{ marginTop: '32px' }}>
+        <h2>System Overview</h2>
+        <p style={{ color: 'var(--text-secondary)', lineHeight: '1.6' }}>
+          The relational database system provides a structured and efficient way to manage academic data. 
+          Use the navigation on the left to add, edit, or view records across different entities.
+        </p>
+      </div>
     </div>
-  );
+  )
 }
