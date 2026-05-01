@@ -1,5 +1,6 @@
 import { prisma } from '@/lib/prisma'
 import { NextRequest, NextResponse } from 'next/server'
+import { auth } from '@/auth'
 
 function parseCSV(text: string): Record<string, string>[] {
   const lines = text.trim().split('\n').map(l => l.trim()).filter(Boolean)
@@ -21,6 +22,26 @@ function parseCSV(text: string): Record<string, string>[] {
 
 export async function POST(req: NextRequest) {
   try {
+    const session = await auth()
+    if (!session?.user?.email) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+    }
+
+    const isLecturer = session.user.role === 'LECTURER'
+    const isAdmin = session.user.role === 'ADMIN'
+
+    if (!isLecturer && !isAdmin) {
+      return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
+    }
+
+    let currentLecturer: any = null
+    if (isLecturer) {
+      currentLecturer = await prisma.lecturer.findUnique({
+        where: { email: session.user.email }
+      })
+      if (!currentLecturer) return NextResponse.json({ error: 'Lecturer record not found' }, { status: 404 })
+    }
+
     const formData = await req.formData()
     const file = formData.get('file') as File
     if (!file) {
@@ -62,6 +83,12 @@ export async function POST(req: NextRequest) {
         }
         if (!course) {
           errors.push(`Row skipped (course "${courseCode}" not found): ${JSON.stringify(row)}`)
+          continue
+        }
+
+        // Ownership Check for Lecturers
+        if (isLecturer && course.lecturerID !== currentLecturer.lecturerID) {
+          errors.push(`Row skipped (Forbidden: You do not teach course "${courseCode}"): ${JSON.stringify(row)}`)
           continue
         }
 

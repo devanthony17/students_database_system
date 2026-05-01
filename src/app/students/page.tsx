@@ -1,11 +1,17 @@
 import { prisma } from '@/lib/prisma'
 import { revalidatePath } from 'next/cache'
+import { auth } from '@/auth'
+import { redirect } from 'next/navigation'
 import StudentTable from '@/components/StudentTable'
 
 export const dynamic = 'force-dynamic'
 
 async function addStudent(formData: FormData) {
   'use server'
+  const session = await auth()
+  if (session?.user?.role !== 'ADMIN') {
+    throw new Error('Unauthorized')
+  }
   const fullName = formData.get('fullName') as string
   const program = formData.get('program') as string
   const email = formData.get('email') as string
@@ -38,6 +44,11 @@ export default async function StudentsPage({
 }: {
   searchParams: Promise<{ level?: string }>
 }) {
+  const session = await auth()
+  if (session?.user?.role !== 'ADMIN') {
+    redirect('/')
+  }
+  
   const { level } = await searchParams
   const levelFilter = level ? parseInt(level) : undefined
 

@@ -1,11 +1,17 @@
 import { prisma } from '@/lib/prisma'
 import { revalidatePath } from 'next/cache'
+import { auth } from '@/auth'
+import { redirect } from 'next/navigation'
 import CourseTable from '@/components/CourseTable'
 
 export const dynamic = 'force-dynamic'
 
 async function addCourse(formData: FormData) {
   'use server'
+  const session = await auth()
+  if (session?.user?.role !== 'ADMIN') {
+    throw new Error('Unauthorized')
+  }
   const courseCode = formData.get('courseCode') as string
   const title = formData.get('title') as string
   const credits = parseInt(formData.get('credits') as string)
@@ -25,6 +31,11 @@ async function addCourse(formData: FormData) {
 }
 
 export default async function CoursesPage() {
+  const session = await auth()
+  if (session?.user?.role !== 'ADMIN') {
+    redirect('/')
+  }
+
   const [courses, lecturers] = await Promise.all([
     prisma.course.findMany({
       include: { lecturer: true },

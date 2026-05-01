@@ -1,11 +1,17 @@
 import { prisma } from '@/lib/prisma'
 import { revalidatePath } from 'next/cache'
+import { auth } from '@/auth'
+import { redirect } from 'next/navigation'
 import LecturerTable from '@/components/LecturerTable'
 
 export const dynamic = 'force-dynamic'
 
 async function addLecturer(formData: FormData) {
   'use server'
+  const session = await auth()
+  if (session?.user?.role !== 'ADMIN') {
+    throw new Error('Unauthorized')
+  }
   const fullName = formData.get('fullName') as string
   const department = formData.get('department') as string
   const email = formData.get('email') as string
@@ -25,6 +31,11 @@ async function addLecturer(formData: FormData) {
 }
 
 export default async function LecturersPage() {
+  const session = await auth()
+  if (session?.user?.role !== 'ADMIN') {
+    redirect('/')
+  }
+
   const lecturers = await prisma.lecturer.findMany({
     orderBy: { fullName: 'asc' }
   })

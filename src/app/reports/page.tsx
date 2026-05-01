@@ -1,4 +1,6 @@
 import { prisma } from '@/lib/prisma'
+import { auth } from '@/auth'
+import { redirect } from 'next/navigation'
 import PrintButton from '@/components/PrintButton'
 import CSVToolbar from '@/components/CSVToolbar'
 
@@ -9,6 +11,11 @@ export default async function ReportsPage({
 }: {
   searchParams: Promise<{ level?: string }>
 }) {
+  const session = await auth()
+  if (session?.user?.role !== 'ADMIN') {
+    redirect('/')
+  }
+
   const { level } = await searchParams
   const levelFilter = level ? parseInt(level) : undefined
 

@@ -1,11 +1,17 @@
 import { prisma } from '@/lib/prisma'
 import { revalidatePath } from 'next/cache'
+import { auth } from '@/auth'
+import { redirect } from 'next/navigation'
 import EnrollmentTable from '@/components/EnrollmentTable'
 
 export const dynamic = 'force-dynamic'
 
 async function addEnrollment(formData: FormData) {
   'use server'
+  const session = await auth()
+  if (session?.user?.role !== 'ADMIN') {
+    throw new Error('Unauthorized')
+  }
   const studentID = formData.get('studentID') as string
   const courseCode = formData.get('courseCode') as string
   const trimester = formData.get('trimester') as string
@@ -30,6 +36,11 @@ async function addEnrollment(formData: FormData) {
 }
 
 export default async function EnrollmentsPage() {
+  const session = await auth()
+  if (session?.user?.role !== 'ADMIN') {
+    redirect('/')
+  }
+
   const [enrollments, students, courses] = await Promise.all([
     prisma.enrollment.findMany({
       include: { student: true, course: true },
