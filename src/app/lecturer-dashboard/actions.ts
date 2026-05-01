@@ -3,23 +3,22 @@
 import { prisma } from '@/lib/prisma'
 import { revalidatePath } from 'next/cache'
 import { auth } from '@/auth'
+import { calculateGrade } from '@/lib/grading'
 
-export async function updateGrade(formData: FormData) {
+export async function updateMark(formData: FormData) {
   const session = await auth()
   if (!session?.user?.email || session.user.role !== 'LECTURER') {
     throw new Error('Unauthorized')
   }
 
   const enrollmentID = parseInt(formData.get('enrollmentID') as string)
-  const grade = formData.get('grade') as string
+  const mark = parseFloat(formData.get('mark') as string)
 
-  if (enrollmentID) {
-    // Verify that this enrollment belongs to a course taught by this lecturer
+  if (enrollmentID && !isNaN(mark)) {
+    // Verify ownership
     const enrollment = await prisma.enrollment.findUnique({
       where: { enrollmentID },
-      include: {
-        course: true
-      }
+      include: { course: true }
     })
 
     const lecturer = await prisma.lecturer.findUnique({
@@ -30,9 +29,15 @@ export async function updateGrade(formData: FormData) {
       throw new Error('Unauthorized: You do not teach this course')
     }
 
+    // Calculate grade based on mark
+    const { grade } = calculateGrade(mark)
+
     await prisma.enrollment.update({
       where: { enrollmentID },
-      data: { grade: grade || null }
+      data: { 
+        mark: mark,
+        grade: grade 
+      }
     })
     revalidatePath('/lecturer-dashboard')
   }

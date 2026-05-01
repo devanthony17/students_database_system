@@ -44,6 +44,7 @@ model Enrollment {
   studentID    String
   courseCode   String
   trimester    String
+  mark         Float?
   grade        String?
 
   student Student @relation(fields: [studentID], references: [studentID])

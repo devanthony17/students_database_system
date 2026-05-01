@@ -1,7 +1,7 @@
 import { auth } from '@/auth'
 import { prisma } from '@/lib/prisma'
 import { redirect } from 'next/navigation'
-import { updateGrade } from './actions'
+import { updateMark } from './actions'
 import CSVToolbar from '@/components/CSVToolbar'
 
 export const dynamic = 'force-dynamic'
@@ -58,7 +58,10 @@ export default async function LecturerDashboard() {
         <div key={course.courseCode} className="glass-panel" style={{ marginBottom: '32px' }}>
           <div style={{ borderBottom: '1px solid var(--glass-border)', paddingBottom: '16px', marginBottom: '16px' }}>
             <h2 style={{ margin: 0, color: 'var(--accent-color)' }}>{course.courseCode} - {course.title}</h2>
-            <span style={{ color: 'var(--text-secondary)' }}>Credits: {course.credits} | Enrolled: {course.enrollments.length}</span>
+            <div style={{ display: 'flex', gap: '20px', marginTop: '8px' }}>
+              <span style={{ color: 'var(--text-secondary)' }}>Credits: {course.credits}</span>
+              <span style={{ color: 'var(--text-secondary)' }}>Enrolled: {course.enrollments.length}</span>
+            </div>
           </div>
 
           <div className="table-container">
@@ -68,8 +71,9 @@ export default async function LecturerDashboard() {
                   <th>Student ID</th>
                   <th>Name</th>
                   <th>Trimester</th>
-                  <th>Current Grade</th>
-                  <th>Update Grade</th>
+                  <th>Mark (0-100)</th>
+                  <th>Grade</th>
+                  <th>Action</th>
                 </tr>
               </thead>
               <tbody>
@@ -79,25 +83,37 @@ export default async function LecturerDashboard() {
                     <td><strong>{enrollment.student.fullName}</strong></td>
                     <td>{enrollment.trimester}</td>
                     <td>
+                      <form action={updateMark} style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
+                        <input type="hidden" name="enrollmentID" value={enrollment.enrollmentID} />
+                        <input 
+                          type="number" 
+                          name="mark" 
+                          step="0.1" 
+                          min="0" 
+                          max="100" 
+                          defaultValue={enrollment.mark || ''} 
+                          style={{ padding: '6px', width: '80px' }}
+                          placeholder="Score"
+                          required
+                        />
+                        <button type="submit" className="btn-primary" style={{ padding: '6px 12px', fontSize: '0.85rem' }}>Save</button>
+                      </form>
+                    </td>
+                    <td>
                       {enrollment.grade ? (
-                        <span style={{ fontWeight: 'bold', color: enrollment.grade === 'F' ? '#ef4444' : '#22c55e' }}>
+                        <span style={{ 
+                          fontWeight: 'bold', 
+                          color: enrollment.grade === 'F' ? '#ef4444' : '#22c55e',
+                          background: enrollment.grade === 'F' ? 'rgba(239, 68, 68, 0.1)' : 'rgba(34, 197, 94, 0.1)',
+                          padding: '4px 10px',
+                          borderRadius: '6px'
+                        }}>
                           {enrollment.grade}
                         </span>
                       ) : '-'}
                     </td>
-                    <td>
-                      <form action={updateGrade} style={{ display: 'flex', gap: '8px' }}>
-                        <input type="hidden" name="enrollmentID" value={enrollment.enrollmentID} />
-                        <select name="grade" defaultValue={enrollment.grade || ''} style={{ padding: '6px', width: 'auto' }}>
-                          <option value="">None</option>
-                          <option value="A">A</option>
-                          <option value="B">B</option>
-                          <option value="C">C</option>
-                          <option value="D">D</option>
-                          <option value="F">F</option>
-                        </select>
-                        <button type="submit" className="btn-primary" style={{ padding: '6px 12px', fontSize: '0.85rem' }}>Save</button>
-                      </form>
+                    <td style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
+                      {enrollment.mark ? 'Graded' : 'Pending'}
                     </td>
                   </tr>
                 ))}
